@@ -4,7 +4,9 @@ Upload uses the platform-internal HCI tool (tools/cyw_hci.py); there is
 no PlatformIO-native equivalent for the AIROC download protocol.  It is
 invoked only through the upload target, with recovery reset + chip
 erase defaults.  custom_upload_args appends flasher options
-(e.g. --reset-method prompt, --no-erase).
+(e.g. --reset-method prompt, --no-erase).  board=psoc5lp instead
+uploads the built .cyacd via builder/psoc5lp/bootloader_host.py
+(stock HID bootloader, app slot from custom_psoc5lp_app_slot).
 """
 import os
 import sys
@@ -14,7 +16,8 @@ from SCons.Script import (AlwaysBuild, COMMAND_LINE_TARGETS, Default,
                           DefaultEnvironment)
 
 env = DefaultEnvironment()
-if "upload" in COMMAND_LINE_TARGETS:
+if "upload" in COMMAND_LINE_TARGETS and env.subst("$BOARD") != "psoc5lp":
+    # psoc5lp upload is USB HID (bootloader_host.py), no serial port.
     AutodetectUploadPort(env)
 env.Replace(PROGNAME="firmware")
 
@@ -50,7 +53,19 @@ mini_path = os.path.join(platform_dir, "tools", "minidrivers",
 extra = env.GetProjectOption("custom_upload_args", "")
 
 if board_name == "psoc5lp":
-    env.Replace(UPLOADCMD='fw-loader --update-kp3  # uses kp-firmware/KitProg3.cyacd; replace with built firmware.cyacd first, stock backed up')
+    # Program the built .cyacd through the stock HID bootloader into
+    # its app slot (custom_psoc5lp_app_slot; slot 2 keeps stock
+    # KitProg3 in app1).  bootloader_host.py slot-validates the
+    # image before opening the device and refuses to overwrite the
+    # active app.  custom_upload_args appends host options
+    # (e.g. --set-active-first, --report-id N).
+    _slot = env.get("PSOC5LP_APP_SLOT")
+    env.Replace(UPLOADCMD=(
+        '"%s" "%s" "$BUILD_DIR/${PROGNAME}.cyacd"%s %s'
+        % (sys.executable,
+           os.path.join(platform_dir, "builder", "psoc5lp",
+                        "bootloader_host.py"),
+           " --slot %d" % _slot if _slot else "", extra)))
 else:
     env.Replace(UPLOADCMD=(
         '"%s" "%s" --port "$UPLOAD_PORT" --minidriver "%s" flash --image "%s" %s'

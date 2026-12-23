@@ -101,5 +101,113 @@ class TestRefusals(unittest.TestCase):
         self.refuse(image(start=START + 256))
 
 
+class TestSlots(unittest.TestCase):
+    def build(self, slot, size=0x1000):
+        start, maxlen, meta_row, meta_last = mc.SLOTS[slot]
+        lines, length = mc.build_cyacd(image(size, start), HDR, start,
+                                       maxlen, app_slot=slot)
+        return lines, length, rows_of(lines)
+
+    def test_slot_numbers(self):
+        self.assertEqual(mc.SLOTS[1], (0x3200, 0x16600, 1023, 49))
+        self.assertEqual(mc.SLOTS[2], (0x19800, 0x8000, 1022, 407))
+        self.assertEqual(mc.slot_rows(1), (50, 407))
+        self.assertEqual(mc.slot_rows(2), (408, 535))
+
+    def test_slot1_rows_and_metadata(self):
+        _, length, rows = self.build(1)
+        self.assertEqual(sorted(rows), list(range(50, 66)) + [1023])
+        meta = mc.parse_metadata(rows[1023][192:256])
+        self.assertEqual(meta['last_bootloader_row'], 49)
+        self.assertEqual(meta['start_addr'], 0x3200 + 0x41)
+        self.assertEqual(meta['app_length'], length)
+
+    def test_slot2_rows_and_metadata(self):
+        _, length, rows = self.build(2)
+        self.assertEqual(sorted(rows), list(range(408, 424)) + [1022])
+        self.assertNotIn(1023, rows)
+        meta = mc.parse_metadata(rows[1022][192:256])
+        self.assertEqual(meta['last_bootloader_row'], 407)
+        self.assertEqual(meta['start_addr'], 0x19800 + 0x41)
+        self.assertEqual(meta['app_length'], length)
+        app = b''.join(rows[r][:256] for r in range(408, 424))
+        self.assertEqual((sum(app) + meta['checksum']) & 0xFF, 0)
+
+    def test_slot_full_size(self):
+        _, _, rows = self.build(1, 0x16600)
+        self.assertEqual(max(r for r in rows if r != 1023), 407)
+        _, _, rows = self.build(2, 0x8000)
+        self.assertEqual(max(r for r in rows if r != 1022), 535)
+
+    def test_slot_overflow_refused(self):
+        for slot in (1, 2):
+            start, maxlen, _, _ = mc.SLOTS[slot]
+            with self.assertRaises(ValueError):
+                mc.build_cyacd(image(maxlen + 256, start), HDR, start,
+                               maxlen, app_slot=slot)
+
+    def test_slot_start_maxlen_mismatch_refused(self):
+        # Legacy wide app1 span is not slot 1 any more.
+        with self.assertRaises(ValueError):
+            mc.build_cyacd(image(), HDR, START, MAXLEN, app_slot=1)
+        with self.assertRaises(ValueError):
+            mc.build_cyacd(image(start=0x19800), HDR, 0x19800, 0x16600,
+                           app_slot=2)
+        with self.assertRaises(ValueError):
+            mc.build_cyacd(image(), HDR, START, 0x16600, app_slot=3)
+
+    def test_validate_slot_rows_guards(self):
+        _, _, rows2 = self.build(2)
+        mc.validate_slot_rows(rows2, 2)
+        self.assertEqual(mc.infer_slot(rows2), 2)
+        _, _, rows1 = self.build(1)
+        self.assertEqual(mc.infer_slot(rows1), 1)
+        # Wrong slot, bootloader row, other slot row, wrong metadata.
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(rows2, 1)
+        for bad_row in (0, 49, 407, 536, 1023):
+            bad = dict(rows2)
+            bad[bad_row] = bytes(288)
+            with self.assertRaises(ValueError, msg='row %d' % bad_row):
+                mc.validate_slot_rows(bad, 2)
+        bad = dict(rows1)
+        bad[408] = bytes(288)          # app2 row in a slot1 image
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 1)
+        bad = dict(rows2)
+        del bad[1022]                  # metadata missing
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 2)
+        bad = dict(rows2)
+        del bad[408]                   # vector row missing
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 2)
+
+    def test_validate_metadata_fields(self):
+        _, _, rows = self.build(2)
+        meta_row = bytearray(rows[1022])
+        struct.pack_into('<H', meta_row, 192 + 5, 49)   # slot1 field
+        bad = dict(rows)
+        bad[1022] = bytes(meta_row)
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 2)
+        meta_row = bytearray(rows[1022])
+        struct.pack_into('<I', meta_row, 192 + 9, 0x8100)  # overflow
+        bad = dict(rows)
+        bad[1022] = bytes(meta_row)
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 2)
+        meta_row = bytearray(rows[1022])
+        struct.pack_into('<I', meta_row, 192 + 1, 0x3241)  # start in slot1
+        bad = dict(rows)
+        bad[1022] = bytes(meta_row)
+        with self.assertRaises(ValueError):
+            mc.validate_slot_rows(bad, 2)
+
+    def test_legacy_wide_image_fits_no_slot(self):
+        lines, _ = mc.build_cyacd(image(MAXLEN), HDR, START, MAXLEN)
+        self.assertIsNone(mc.infer_slot(rows_of(lines)))
+
+
 if __name__ == '__main__':
     unittest.main()
