@@ -21,15 +21,28 @@ mtb_shared projects, not the workflow.
 - `boards/*.json` — upload + attach-only debug config.  No tbreak, no
   load/reset in debug: SWD is muxed by the running ENABLE_DEBUG app.
 - `tools/openocd/*.cfg` — attach-only, no reset_config/SRST ever.
+- `builder/frameworks/psoc5lp.py` + `boards/psoc5lp.json` — PSoC 5LP
+  (CY8C5868LTI-LP039) on the CYW20819/20820 EVBs (CYW9BTM2BASE2),
+  in place on the EVB, no separate board/programmer.  Build tooling
+  lives in the platform, never the project: `builder/psoc5lp/`
+  (startup, linker, `make_cyacd.py` + tests; framework post-build
+  invokes it, project supplies only `custom_psoc5lp_*` options) and
+  pin mapping in `builder/pins/psoc5lp_cyw9btm2base2.json` +
+  `gen_psoc5lp_pins.py` generating `psoc5lp_pins.h` into the build
+  dir (override: `custom_psoc5lp_pins`, mirroring
+  `custom_airoc_pins`).  KitProg3 = stock programmer firmware only.
+  Bootloadable app1 slot 0x3200/0x1E600, bootloader rows 0-49 never
+  emitted.  Hardware-unverified (never flashed/enumerated).
 - Samples live in their own repos, not here:
   https://github.com/paigeadelethompson/airoc-hello-sensor (envs per
   board, pin file `src/airoc_pins.h` force-included via
   `custom_airoc_pins`) and
   https://github.com/paigeadelethompson/airoc-bt-classic-usb-adapter
-  — controller-only HCI sample
-  (20819/20820, empty app).  No AIROC BTSDK chip here has native
-  USB; CYW20704 is the USB-HCI part (ROM controller, no public
-  baselib).  FreeBSD ng_h4 removed in 14.0; ng_ubt needs USB HCI.
+  — controller firmware (20819/20820) + PSoC 5LP USB HCI bridge
+  (`psoc5lp-bridge/`, firmware sources + ini + docs only).
+  No AIROC BTSDK chip here has native USB; CYW20704 is the USB-HCI
+  part (ROM controller, no public baselib).  FreeBSD ng_h4 removed
+  in 14.0; ng_ubt needs USB HCI.
 
 ## Invariants (do not regress)
 - Flash: recovery reset (CTS low at RST_N de-assert) before autobaud;

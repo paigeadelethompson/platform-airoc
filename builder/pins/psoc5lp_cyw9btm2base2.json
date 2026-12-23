@@ -1,0 +1,156 @@
+{
+  "board": "CYW9BTM2BASE2 baseboard (CYW920819M2EVB-01 / CYW920820M2EVB-01)",
+  "chip": "PSoC 5LP CY8C5868LTI-LP039 (U12)",
+  "groups": [
+    {
+      "comment": "HCI UART (primary, UART_Bridge in stock firmware)",
+      "pins": [
+        {
+          "alias": "Pin_UART_Tx",
+          "bit": 6,
+          "comment": "Pin_UART_Tx: PSoC -> AIROC HCI RX",
+          "name": "HCI_TX",
+          "port": 12
+        },
+        {
+          "alias": "Pin_UART_Rx",
+          "bit": 7,
+          "comment": "Pin_UART_Rx: AIROC HCI TX -> PSoC",
+          "name": "HCI_RX",
+          "port": 12
+        },
+        {
+          "alias": "UART_RTS",
+          "bit": 6,
+          "comment": "UART_RTS: PSoC -> AIROC CTS (strap/flow)",
+          "name": "HCI_RTS",
+          "port": 1
+        },
+        {
+          "alias": "UART_CTS",
+          "bit": 5,
+          "comment": "UART_CTS: AIROC RTS -> PSoC",
+          "name": "HCI_CTS",
+          "port": 15
+        }
+      ]
+    },
+    {
+      "comment": "Peripheral UART (secondary, UART_Bridge_2; not used by bridge,\ndocumented so nobody reassigns these pins by accident)",
+      "pins": [
+        {
+          "alias": "UART_TX_2",
+          "bit": 3,
+          "comment": "UART_TX_2",
+          "name": "PUART_TX",
+          "port": 0
+        },
+        {
+          "alias": "UART_RX_2",
+          "bit": 0,
+          "comment": "UART_RX_2",
+          "name": "PUART_RX",
+          "port": 3
+        },
+        {
+          "alias": "UART_RTS_2",
+          "bit": 7,
+          "comment": "UART_RTS_2 (routing unverified, see above)",
+          "name": "PUART_RTS",
+          "port": 0
+        },
+        {
+          "alias": "UART_CTS_2",
+          "bit": 1,
+          "comment": "UART_CTS_2",
+          "name": "PUART_CTS",
+          "port": 0
+        }
+      ]
+    },
+    {
+      "comment": "AIROC reset + SWD (stock SWDXRES/TMS_SWDIO/TCLK_SWDCLK)",
+      "pins": [
+        {
+          "alias": "SWDXRES",
+          "bit": 4,
+          "comment": "SWDXRES -> AIROC RST_N, active low",
+          "name": "RST",
+          "port": 12
+        },
+        {
+          "alias": "TMS_SWDIO",
+          "bit": 2,
+          "name": "SWDIO",
+          "port": 12
+        },
+        {
+          "alias": "TCLK_SWDCLK",
+          "bit": 3,
+          "name": "SWCLK",
+          "port": 12
+        }
+      ]
+    },
+    {
+      "comment": "SW5 mode button (ModeButton), resistive pull-up, asserted low.\nBootloader design file agrees: Pin_SW1 = 1,2.",
+      "pins": [
+        {
+          "alias": "ModeButton",
+          "bit": 2,
+          "name": "MODE",
+          "port": 1
+        }
+      ]
+    },
+    {
+      "comment": "LEDs: D15 white HCI activity = LED_Red alias, D16 purple PUART\nactivity = LED_Green alias, D5 yellow status = LED_Amber alias\n(bridgesInterface.c Bridge_PrepareUartInterface + led.c).\nStock drive is open-drain-high, write 1 = on in code; physical\npolarity is schematic-dependent and unverified.",
+      "pins": [
+        {
+          "alias": "LED_Red",
+          "bit": 3,
+          "name": "LED_HCI",
+          "port": 1
+        },
+        {
+          "alias": "LED_Green",
+          "bit": 5,
+          "name": "LED_PUART",
+          "port": 1
+        },
+        {
+          "alias": "LED_Amber",
+          "bit": 4,
+          "name": "LED_STATUS",
+          "port": 1
+        }
+      ]
+    },
+    {
+      "comment": "USB: fixed USBIO pins + VBUS sense",
+      "pins": [
+        {
+          "bit": 6,
+          "name": "USB_DP",
+          "port": 15
+        },
+        {
+          "bit": 7,
+          "name": "USB_DM",
+          "port": 15
+        },
+        {
+          "bit": 7,
+          "name": "VBUS",
+          "port": 1
+        }
+      ]
+    }
+  ],
+  "source": [
+    "Stock KitProg3 programmer firmware design file, Infineon/KitProg3 repo KitProg3.cydsn/KitProg3.cydwr (DWRInstGuidMapping/Pin alias names + Pin2 \"Port Format\" port,bit). KitProg3 here is only the stock firmware the pin aliases come from.",
+    "Cross-checked against CYW920820M2EVB-01 user guide 002-35512 Table 23 (BT_UART_RX->U12.20=P12.6, BT_UART_TX->U12.21=P12.7, RST_N->U12.3=P12.4) and 002-36452 for the CYW20819 kit.",
+    "HCI vs PUART assignment: bridgesInterface.c uart[2] entry 0 is UART_Bridge with the HCI LED, entry 1 is UART_Bridge_2 with the peripheral LED.",
+    "Directions are from the PSoC's perspective. Board-level routing through level translators U7/U8 and switches is not in either user guide (no baseboard schematic published); PUART RTS routing is explicitly ambiguous in the guides and is not used by the bridge."
+  ]
+}

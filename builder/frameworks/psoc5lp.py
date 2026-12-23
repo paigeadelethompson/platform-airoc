@@ -1,6 +1,16 @@
 """PSoC 5LP framework: arm-none-eabi-gcc, own startup/linker.
 pio run -> firmware.elf/.hex/.bin (+ .cyacd if custom_psoc5lp_stock_cyacd
-or custom_psoc5lp_silicon_id set, via project tools/make_cyacd.py).
+or custom_psoc5lp_silicon_id set, via the platform's own
+builder/psoc5lp/make_cyacd.py -- build tooling lives in the platform,
+never in the project).
+
+Pin mapping also lives in the platform: builder/pins/
+psoc5lp_cyw9btm2base2.json (CYW9BTM2BASE2 baseboard wiring for the
+CYW20819/CYW20820 EVBs) is generated into psoc5lp_pins.h in the
+build dir by builder/pins/gen_psoc5lp_pins.py; firmware just
+#includes "psoc5lp_pins.h".  Override the definition per project
+with custom_psoc5lp_pins = <path to pin definition .json> (same
+schema), mirroring custom_airoc_pins on the AIROC side.
 
 Bootloadable placement (stock KitProg3 bootloader on CYW9BTM2BASE2):
   custom_psoc5lp_app_offset  = 0x3200  (first app row 50; bootloader
@@ -40,6 +50,23 @@ if APP_OFFSET + APP_MAX_LEN > 256 * 1024 - 256:
     raise SystemExit("psoc5lp: app offset+max_len overlaps the metadata "
                      "row (last flash row)")
 
+# --- pin mapping: generate psoc5lp_pins.h from the pin definition --
+_pins_opt = env.GetProjectOption("custom_psoc5lp_pins", "")
+if _pins_opt:
+    _pins_json = _pins_opt if os.path.isabs(_pins_opt) else os.path.join(
+        env.subst("$PROJECT_DIR"), _pins_opt)
+else:
+    _pins_json = os.path.join(platform_dir, "builder", "pins",
+                              "psoc5lp_cyw9btm2base2.json")
+if not os.path.isfile(_pins_json):
+    raise SystemExit("psoc5lp: pin definition not found: %s" % _pins_json)
+_gen_dir = os.path.join(env.subst("$BUILD_DIR"), "generated")
+os.makedirs(_gen_dir, exist_ok=True)
+sys.path.insert(0, os.path.join(platform_dir, "builder", "pins"))
+import gen_psoc5lp_pins
+gen_psoc5lp_pins.generate_file(
+    _pins_json, os.path.join(_gen_dir, "psoc5lp_pins.h"))
+
 flags = ["-mcpu=cortex-m3", "-mthumb", "-Os", "-Wall", "-Wextra",
          "-ffunction-sections", "-fdata-sections", "-fno-common"]
 env.Append(CCFLAGS=flags, LINKFLAGS=flags + [
@@ -48,7 +75,8 @@ env.Append(CCFLAGS=flags, LINKFLAGS=flags + [
     "-Wl,--defsym,__psoc5lp_app_max_len=0x%x" % APP_MAX_LEN,
     "-T", os.path.join(platform_dir, "builder", "psoc5lp", "psoc5lp.ld")],
     CPPDEFINES=["CY8C5868", "PSOC5LP"],
-    CPPPATH=[os.path.join(env.subst("$PROJECT_DIR"), "include"),
+    CPPPATH=[_gen_dir,
+             os.path.join(env.subst("$PROJECT_DIR"), "include"),
              os.path.join(platform_dir, "builder", "psoc5lp")])
 src = []
 for pat in ("src/**/*.c",):
@@ -62,8 +90,8 @@ def postbuild(target, source, env):
     env.Execute('"%s" -O binary "%s" "%s.bin"' % (env["OBJCOPY"], elf, base))
     stock = env.GetProjectOption("custom_psoc5lp_stock_cyacd", "")
     sid = env.GetProjectOption("custom_psoc5lp_silicon_id", "")
-    tool = os.path.join(env.subst("$PROJECT_DIR"), "tools", "make_cyacd.py")
-    if os.path.isfile(tool) and (stock or sid):
+    tool = os.path.join(platform_dir, "builder", "psoc5lp", "make_cyacd.py")
+    if stock or sid:
         arg = ('--stock "%s"' % stock) if stock else ('--silicon-id %s' % sid)
         rc = env.Execute('"%s" "%s" "%s.hex" "%s.cyacd" %s '
                          '--app-start 0x%x --app-max-len 0x%x'

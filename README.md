@@ -58,10 +58,11 @@ upload_port = /dev/cuaU0
 Application sources go in `src/` (`*.c`, `COMPONENT_btstack_v1/*.c`,
 `generated/*.c`); see [airoc-hello-sensor](https://github.com/paigeadelethompson/airoc-hello-sensor).  For a Bluetooth
 Classic (+LE) controller/adapter sample see
-[airoc-bt-classic-usb-adapter](https://github.com/paigeadelethompson/airoc-bt-classic-usb-adapter) (controller-only HCI; note
-20819/20820/20829 have no native USB device peripheral, so no
-USB HCI class device is possible on them -- README there has
-the details and the CYW20704/FreeBSD ng_ubt story).  The BTSDK (baselib,
+[airoc-bt-classic-usb-adapter](https://github.com/paigeadelethompson/airoc-bt-classic-usb-adapter) (controller
+firmware for 20819/20820 plus the PSoC 5LP USB HCI bridge below;
+20819/20820/20829 have no native USB device peripheral, so the
+EVB's PSoC 5LP provides the USB HCI class device -- README there
+has the details and the FreeBSD ng_ubt story).  The BTSDK (baselib,
 BSP, btstack, libraries, tools) is downloaded by PlatformIO as platform
 packages pinned in `platform.json` — nothing to fetch by hand.
 
@@ -81,6 +82,40 @@ Useful options: `custom_airoc_app_name`, `custom_airoc_dev_name`,
 ModusToolbox `mtb_shared` tree instead of packages),
 `custom_upload_image` (flash a prebuilt HEX), `custom_upload_args`
 (extra flasher options, e.g. `--reset-method prompt`, `--no-erase`).
+
+## PSoC 5LP board (`board = psoc5lp`)
+
+The CYW20819/CYW20820 EVBs (CYW9BTM2BASE2 baseboard) carry a
+PSoC 5LP (CY8C5868LTI-LP039) running the stock KitProg3 programmer
+firmware.  `board = psoc5lp` / `framework = psoc5lp` builds
+firmware for that chip in place on the EVB -- no separate PSoC
+board or programmer; flash/restore go through the EVB's own USB
+bootloader (fw-loader).  KitProg3 is only the stock firmware being
+replaced/restored.
+
+Build tooling and pin mapping live here in the platform, not in
+projects:
+
+- `builder/psoc5lp/` -- startup, linker script, and
+  `make_cyacd.py` (bootloadable .cyacd generation with
+  bootloader-overlap refusal; unit tests beside it).  The
+  framework post-build invokes it when
+  `custom_psoc5lp_stock_cyacd = <stock kitprog3.cyacd>` or
+  `custom_psoc5lp_silicon_id = <id>` is set.  Bootloadable
+  placement options: `custom_psoc5lp_app_offset` /
+  `custom_psoc5lp_app_max_len` (256-byte row multiples; the EVB
+  app1 slot is `0x3200` / `0x1E600`, bootloader rows 0-49).
+- `builder/pins/psoc5lp_cyw9btm2base2.json` -- pin definition for
+  the baseboard wiring (HCI/PUART, RST_N, SWD, SW5, LEDs, USB),
+  sources cited in the file.  `builder/pins/gen_psoc5lp_pins.py`
+  generates `psoc5lp_pins.h` into the build dir; firmware just
+  `#include "psoc5lp_pins.h"`.  Override per project with
+  `custom_psoc5lp_pins = <path to pin definition .json>` (same
+  schema), mirroring `custom_airoc_pins`.
+
+Projects supply firmware sources + `platformio.ini` options only.
+Hardware-unverified: bridge firmware builds for both EVBs, never
+flashed/enumerated.
 
 ## SDK versions
 
