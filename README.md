@@ -56,7 +56,12 @@ upload_port = /dev/cuaU0
 ```
 
 Application sources go in `src/` (`*.c`, `COMPONENT_btstack_v1/*.c`,
-`generated/*.c`); see `examples/hello-sensor/`.  The BTSDK (baselib,
+`generated/*.c`); see `examples/hello-sensor/`.  For a Bluetooth
+Classic (+LE) controller/adapter sample see
+`examples/bt-classic-usb-adapter/` (controller-only HCI; note
+20819/20820/20829 have no native USB device peripheral, so no
+USB HCI class device is possible on them -- README there has
+the details and the CYW20704/FreeBSD ng_ubt story).  The BTSDK (baselib,
 BSP, btstack, libraries, tools) is downloaded by PlatformIO as platform
 packages pinned in `platform.json` — nothing to fetch by hand.
 

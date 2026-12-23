@@ -23,6 +23,10 @@ mtb_shared projects, not the workflow.
 - `tools/openocd/*.cfg` — attach-only, no reset_config/SRST ever.
 - `examples/hello-sensor/` — sample project (envs per board, pin file
   `src/airoc_pins.h` force-included via `custom_airoc_pins`).
+- `examples/bt-classic-usb-adapter/` — controller-only HCI sample
+  (20819/20820, empty app).  No AIROC BTSDK chip here has native
+  USB; CYW20704 is the USB-HCI part (ROM controller, no public
+  baselib).  FreeBSD ng_h4 removed in 14.0; ng_ubt needs USB HCI.
 
 ## Invariants (do not regress)
 - Flash: recovery reset (CTS low at RST_N de-assert) before autobaud;
