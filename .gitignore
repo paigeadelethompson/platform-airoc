@@ -1,0 +1,18 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Logs
+*.log
+
+# OS / editor
+.DS_Store
+*.swp
+
+# Vendor installer (312MB, not source)
+*.zip

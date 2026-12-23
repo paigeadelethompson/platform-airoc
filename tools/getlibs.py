@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""
+getlibs.py - resolve ModusToolbox .mtb manifests without ModusToolbox.
+
+A .mtb file is one line:
+
+    <repo URI>#<commit-or-branch>#<install path>
+
+$$ASSET_REPO$$ in the install path expands to the shared asset directory
+(ModusToolbox's mtb_shared). This script clones/checks out every manifest it
+finds under <app>/deps and <app>/libs, recursively for the cloned repos, and
+writes a lockfile with the resolved commit of each repository.
+"""
+import argparse
+import os
+import subprocess
+import sys
+
+MTB_GLOBS = ("deps", "libs")
+
+
+def parse_mtb(path):
+    with open(path, "r", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("#")
+            if len(parts) < 3:
+                continue
+            uri, ref, dest = parts[0], parts[1], "#".join(parts[2:])
+            yield uri, ref, dest
+
+
+def find_mtbs(root):
+    out = []
+    for sub in MTB_GLOBS:
+        d = os.path.join(root, sub)
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if name.endswith(".mtb"):
+                out.append(os.path.join(d, name))
+    return out
+
+
+def git(*args, cwd=None):
+    return subprocess.run(["git"] + list(args), cwd=cwd,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True)
+
+
+def checkout(uri, ref, dest):
+    """Clone or update dest to uri@ref. Returns the resolved commit."""
+    if os.path.isdir(os.path.join(dest, ".git")):
+        r = git("fetch", "--depth", "1", "origin", ref, cwd=dest)
+        if r.returncode != 0:
+            r = git("fetch", "--depth", "1", "origin", cwd=dest)
+            if r.returncode != 0:
+                raise RuntimeError(r.stdout.strip())
+            ref = "FETCH_HEAD"
+        r = git("checkout", "-f", "FETCH_HEAD" if ref == "FETCH_HEAD" else ref, cwd=dest)
+        if r.returncode != 0:
+            raise RuntimeError(r.stdout.strip())
+    else:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        r = git("clone", "--depth", "1", "--branch", ref, uri, dest)
+        if r.returncode != 0:
+            # ref may be a commit SHA rather than a branch/tag
+            if os.path.isdir(dest):
+                subprocess.run(["rm", "-rf", dest], check=True)
+            r = git("clone", "--depth", "1", uri, dest)
+            if r.returncode != 0:
+                raise RuntimeError(r.stdout.strip())
+            r = git("fetch", "--depth", "1", "origin", ref, cwd=dest)
+            if r.returncode != 0:
+                raise RuntimeError(r.stdout.strip())
+            r = git("checkout", "-f", "FETCH_HEAD", cwd=dest)
+            if r.returncode != 0:
+                raise RuntimeError(r.stdout.strip())
+    r = git("rev-parse", "HEAD", cwd=dest)
+    return r.stdout.strip()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--app", default=".", help="application directory")
+    ap.add_argument("--shared", default=None,
+                    help="shared asset directory (default: ../mtb_shared)")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--write-mtb-mk", action="store_true",
+                    help="write <app>/libs/mtb.mk with SEARCH_* entries")
+    args = ap.parse_args()
+    if args.shared is None:
+        args.shared = os.path.join(os.path.dirname(os.path.abspath(args.app)),
+                                   "mtb_shared")
+
+    shared = os.path.abspath(args.shared)
+    queue = find_mtbs(args.app)
+    seen = {}
+    lock = []
+    assets = []
+    while queue:
+        mtb = queue.pop(0)
+        asset = os.path.basename(mtb)[:-4]
+        for uri, ref, dest in parse_mtb(mtb):
+            dest = dest.replace("$$ASSET_REPO$$", shared)
+            dest = os.path.normpath(dest)
+            if dest in seen:
+                if seen[dest] != (uri, ref):
+                    sys.exit("conflict for %s: %r vs %r" %
+                             (dest, seen[dest], (uri, ref)))
+                continue
+            seen[dest] = (uri, ref)
+            assets.append((asset, dest))
+            print("%s#%s -> %s" % (uri, ref, dest), flush=True)
+            if args.dry_run:
+                continue
+            commit = checkout(uri, ref, dest)
+            lock.append((dest, uri, commit))
+            # dependencies of the newly fetched repo
+            queue.extend(find_mtbs(dest))
+
+    if lock and not args.dry_run:
+        lockfile = os.path.join(shared, "mtb.lock")
+        os.makedirs(shared, exist_ok=True)
+        with open(lockfile, "w") as f:
+            for dest, uri, commit in sorted(lock):
+                f.write("%s %s %s\n" % (commit, uri, os.path.relpath(dest, shared)))
+        print("wrote %s (%d repositories)" % (lockfile, len(lock)))
+    if args.write_mtb_mk and not args.dry_run:
+        lines = ["# Generated by getlibs.py - do not edit", ""]
+        for asset, dest in assets:
+            rel = os.path.relpath(dest, shared).replace(os.sep, "/")
+            lines.append("SEARCH_%s := $(CY_GETLIBS_SHARED_PATH)/$(CY_GETLIBS_SHARED_NAME)/%s"
+                         % (asset, rel))
+            lines.append("SEARCH += $(SEARCH_%s)" % asset)
+        out = os.path.join(args.app, "libs", "mtb.mk")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        print("wrote %s (%d assets)" % (out, len(assets)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
