@@ -1,18 +1,87 @@
 {
   "name": "platform-airoc",
-  "version": "0.1.0",
-  "description": "PlatformIO support for AIROC CYW208xx (CYW20819/CYW20820): BTSDK builds over HCI UART",
+  "version": "0.2.0",
+  "description": "PlatformIO support for AIROC CYW20819/CYW20820: BTSDK builds, HCI-UART upload, SWD attach debug",
   "engines": {
     "platformio": "^6.0.0"
   },
   "frameworks": {
-    "airoc-btsdk": {}
+    "airoc-btsdk": {
+      "package": "framework-airoc-btsdk-common",
+      "script": "builder/frameworks/airoc-btsdk.py"
+    }
   },
   "packages": {
     "toolchain-gccarmnoneeabi": {
       "type": "toolchain",
       "owner": "platformio",
       "version": ">=1.60301.0"
+    },
+    "tool-openocd": {
+      "type": "tool",
+      "owner": "platformio",
+      "version": ">=2.1100.0",
+      "optional": true
+    },
+    "framework-airoc-20819a1": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20819A1.git#release-v4.8.0",
+      "optional": true
+    },
+    "framework-airoc-20820a1": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20820A1.git#release-v4.8.0",
+      "optional": true
+    },
+    "framework-airoc-bsp-20819": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920819M2EVB-01.git#latest-v4.X",
+      "optional": true
+    },
+    "framework-airoc-bsp-20820": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920820M2EVB-01.git#latest-v4.X",
+      "optional": true
+    },
+    "framework-airoc-btsdk-common": {
+      "type": "framework",
+      "version": "https://github.com/cypresssemiconductorco/btsdk-common.git#release-v4.7.0"
+    },
+    "framework-airoc-btsdk-include": {
+      "type": "framework",
+      "version": "https://github.com/cypresssemiconductorco/btsdk-include.git#release-v4.9.3"
+    },
+    "framework-airoc-btstack": {
+      "type": "framework",
+      "version": "https://github.com/cypresssemiconductorco/btstack.git#release-v5.0.6"
+    },
+    "framework-airoc-btsdk-ble": {
+      "type": "framework",
+      "version": "https://github.com/cypresssemiconductorco/btsdk-ble.git#release-v4.8.0"
+    },
+    "framework-airoc-btsdk-tools": {
+      "type": "framework",
+      "version": "https://github.com/cypresssemiconductorco/btsdk-tools.git#release-v3.3.0"
+    },
+    "framework-airoc-20719b2": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20719B2.git#release-v4.7.0",
+      "optional": true
+    },
+    "framework-airoc-20721b2": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20721B2.git#release-v4.7.0",
+      "optional": true
+    },
+    "framework-airoc-bsp-20719": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920719B2Q40EVB-01.git#release-v4.7.0",
+      "optional": true
+    },
+    "framework-airoc-bsp-20721": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920721M2EVK-02.git#release-v4.7.0",
+      "optional": true
     }
   }
 }

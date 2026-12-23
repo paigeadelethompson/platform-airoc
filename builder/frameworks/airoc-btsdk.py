@@ -1,8 +1,15 @@
-"""AIROC BTSDK framework for the platform-airoc PlatformIO platform.
+"""AIROC BTSDK framework builder for platform-airoc (SCons, run by pio).
 
-Builds an AIROC Bluetooth SDK application with arm-none-eabi-gcc under SCons.
-The SDK tree is a resolved ModusToolbox `mtb_shared` directory (see
-tools/getlibs.py). No ModusToolbox make system is used.
+SDK comes from PlatformIO packages declared in platform.json (Infineon
+BTSDK GitHub repos), installed by `pio run` -- no ModusToolbox, no
+getlibs side script.  A resolved ModusToolbox mtb_shared tree can still
+be used via custom_airoc_mtb_shared for existing projects.
+
+Project layout: application sources under src/ (*.c, COMPONENT_*/*.c,
+generated/*.c if present).  custom_airoc_sources (comma separated,
+project-relative) overrides discovery.  Linker script:
+custom_airoc_linker_script, else <project>/firmware.ld, else the first
+*.ld under the baselib.
 """
 Import("env")
 
@@ -10,13 +17,18 @@ import glob
 import os
 import shutil
 import subprocess
+import sys
 
+platform_dir = env.PioPlatform().get_dir()
+sys.path.insert(0, os.path.join(platform_dir, "builder"))
+from devices import DEVICES
 
-def _one(pattern):
-    hits = sorted(glob.glob(pattern))
-    if not hits:
-        raise RuntimeError("airoc-btsdk: nothing matches %s" % pattern)
-    return hits[0]
+board = env.subst("$BOARD")
+if board not in DEVICES:
+    raise RuntimeError("airoc-btsdk: unsupported board %r (supported: %s)"
+                       % (board, ", ".join(sorted(DEVICES))))
+dev = DEVICES[board]
+chip_rev = dev["chip_rev"]
 
 
 def _resolve(path):
@@ -25,20 +37,61 @@ def _resolve(path):
     return os.path.normpath(path)
 
 
-sdk = _resolve(env.GetProjectOption("custom_airoc_mtb_shared"))
+def _one(pattern, what):
+    hits = sorted(glob.glob(pattern))
+    if not hits:
+        raise RuntimeError("airoc-btsdk: %s not found (%s)" % (what, pattern))
+    return hits[0]
+
+
+def _pkg(name):
+    """Install (if optional) and return a platform package directory."""
+    platform = env.PioPlatform()
+    try:
+        return platform.get_package_dir(name)
+    except Exception:
+        platform.install_package(name)
+        return platform.get_package_dir(name)
+
+
+# --- SDK locations -----------------------------------------------------------
+mtb_shared = env.GetProjectOption("custom_airoc_mtb_shared", "")
+if mtb_shared:
+    sdk = _resolve(mtb_shared)
+    baselib = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/baselib", chip_rev,
+                                "*", "COMPONENT_" + chip_rev), "baselib")
+    bsp = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/bsp",
+                            "TARGET_" + dev["bsp"], "*"), "BSP")
+    common = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/btsdk-common", "*"),
+                  "btsdk-common")
+    include = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/btsdk-include", "*"),
+                   "btsdk-include")
+    btstack = _one(os.path.join(sdk, "btstack", "*"), "btstack")
+    ble = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/libraries/btsdk-ble", "*"),
+               "btsdk-ble")
+    tools_root = _one(os.path.join(sdk, "wiced_btsdk/dev-kit/btsdk-tools", "*"),
+                      "btsdk-tools")
+else:
+    baselib = os.path.join(_pkg(dev["baselib_pkg"]), "COMPONENT_" + chip_rev)
+    bsp = _pkg(dev["bsp_pkg"])
+    common = _pkg("framework-airoc-btsdk-common")
+    include = _pkg("framework-airoc-btsdk-include")
+    btstack = _pkg("framework-airoc-btstack")
+    ble = _pkg("framework-airoc-btsdk-ble")
+    tools_root = _pkg("framework-airoc-btsdk-tools")
+    for what, path in (("baselib", baselib), ("BSP", bsp)):
+        if not os.path.isdir(path):
+            raise RuntimeError("airoc-btsdk: %s missing at %s" % (what, path))
+
+baselib_root = os.path.dirname(baselib)
 app = _resolve(env.subst("$PROJECT_SRC_DIR"))
 
-baselib = _one(sdk + "/wiced_btsdk/dev-kit/baselib/20819A1/*/COMPONENT_20819A1")
-baselib_root = os.path.dirname(baselib)
-bsp = _one(sdk + "/wiced_btsdk/dev-kit/bsp/TARGET_CYW920819M2EVB-01/*")
-common = _one(sdk + "/wiced_btsdk/dev-kit/btsdk-common/*")
-include = _one(sdk + "/wiced_btsdk/dev-kit/btsdk-include/*")
-btstack = _one(sdk + "/btstack/*")
-ble = _one(sdk + "/wiced_btsdk/dev-kit/libraries/btsdk-ble/*")
-
-gcc_bin = env.GetProjectOption(
-    "custom_airoc_gcc", os.path.expanduser("~/.platformio/packages/toolchain-gccarmnoneeabi/bin"))
-gcc_bin = _resolve(gcc_bin)
+# --- toolchain ---------------------------------------------------------------
+gcc_bin = env.GetProjectOption("custom_airoc_gcc", "")
+if gcc_bin:
+    gcc_bin = _resolve(gcc_bin)
+else:
+    gcc_bin = os.path.join(_pkg("toolchain-gccarmnoneeabi"), "bin")
 env.Replace(
     CC=os.path.join(gcc_bin, "arm-none-eabi-gcc"),
     CXX=os.path.join(gcc_bin, "arm-none-eabi-g++"),
@@ -46,7 +99,17 @@ env.Replace(
     AR=os.path.join(gcc_bin, "arm-none-eabi-ar"),
     AS=os.path.join(gcc_bin, "arm-none-eabi-gcc"),
     OBJCOPY=os.path.join(gcc_bin, "arm-none-eabi-objcopy"),
+    GDB=os.path.join(gcc_bin, "arm-none-eabi-gdb"),
 )
+
+# --- debug vs release ----------------------------------------------------------
+# `build_type = debug` in platformio.ini (pio debug) compiles in the SWD
+# pin mux + spar_debug_continue busy-wait (ENABLE_DEBUG, 002-20504) at
+# -Og.  custom_airoc_enable_debug = 1/0 overrides either way.
+build_type = env.GetProjectOption("build_type", "release").lower()
+enable_debug = env.GetProjectOption(
+    "custom_airoc_enable_debug", "1" if build_type == "debug" else "0") == "1"
+opt = "-Og" if enable_debug else "-Os"
 
 includes = [
     app,
@@ -60,7 +123,7 @@ includes = [
     os.path.join(baselib, "include", "internal"),
     os.path.join(baselib, "include", "stack"),
     os.path.join(baselib, "internal"),
-    os.path.join(baselib, "internal", "20819A1"),
+    os.path.join(baselib, "internal", chip_rev),
     bsp,
     os.path.join(bsp, "COMPONENT_bsp_design_modus"),
     include,
@@ -69,60 +132,87 @@ includes = [
     common,
     os.path.join(app, "generated"),
 ]
+includes = [p for p in includes if os.path.isdir(p)]
 
+bsp_macro = dev["bsp"].replace("-", "_")
 defines = [
-    "-DWICED_BT_TRACE_ENABLE", '-DDEV_NAME=\\"Hello\\"',
+    "-DWICED_BT_TRACE_ENABLE",
     "-DWICED_HCI_TRANSPORT_UART=1", "-DWICED_HCI_TRANSPORT_SPI=2",
     "-DWICED_HCI_TRANSPORT=1", "-DUSE_32K_EXTERNAL_LPO=1",
     "-DDO_RF_CALIBRATION", "-DHCI_UART_MAX_BAUD=4000000",
     "-DHCI_UART_DEFAULT_BAUD=3000000", "-DKITPROG3_USE_2_STOP_BITS",
-    "-DCY_PLATFORM_SWDCK=WICED_P02", "-DCY_PLATFORM_SWDIO=WICED_P03",
-    "-DSS_LOCATION=0x500000", "-DVS_LOCATION=0x500400",
-    "-DDS_LOCATION=0x501400", "-DDS2_LOCATION=0x540000",
-    "-DCYW20819A1=1", "-DBCM20819A1=1", "-DBCM20819=1", "-DCYW20819=1",
-    "-DCHIP=20819", "-DAPP_CHIP=20819", "-DOTA_CHIP=20819",
-    "-DCHIP_REV_A_20819A1=1", "-DCOMPILER_ARM",
+    "-DCY_PLATFORM_SWDCK=" + dev.get("swdck", "WICED_P02"),
+    "-DCY_PLATFORM_SWDIO=" + dev.get("swdio", "WICED_P03"),
+    "-DSS_LOCATION=0x%X" % dev["ss"], "-DVS_LOCATION=0x%X" % dev["vs"],
+    "-DDS_LOCATION=0x%X" % dev["ds"], "-DDS2_LOCATION=0x%X" % dev["ds2"],
+    "-DCYW%s=1" % chip_rev, "-DBCM%s=1" % chip_rev,
+    "-DBCM%s=1" % dev["chip"], "-DCYW%s=1" % dev["chip"],
+    "-DCHIP=%s" % dev["chip"], "-DAPP_CHIP=%s" % dev["chip"],
+    "-DOTA_CHIP=%s" % dev["chip"],
+    "-DCHIP_REV_A_%s=1" % chip_rev, "-DCOMPILER_ARM",
     "-DSPAR_APP_SETUP=application_setup", "-D__TARGET_CPU_CORTEX_M4",
-    "-D__ARMCC_VERSION=400677", "-DPLATFORM=CYW920819M2EVB_01",
-    "-DCYW920819M2EVB_01", "-DCY_PATCH_ENTRIES_BASE=31",
+    "-D__ARMCC_VERSION=400677",
+    "-DPLATFORM=%s" % bsp_macro, "-D%s" % bsp_macro,
+    "-DCY_PATCH_ENTRIES_BASE=31",
     "-DWICED_SDK_MAJOR_VER=4", "-DWICED_SDK_MINOR_VER=8",
     "-DWICED_SDK_REV_NUMBER=0", "-DWICED_SDK_BUILD_NUMBER=5022",
-    "-DSPAR_CRT_SETUP=spar_crt_setup", "-DCOMPONENT_20819A1",
+    "-DSPAR_CRT_SETUP=spar_crt_setup",
+    "-DCOMPONENT_%s" % chip_rev,
     "-DCOMPONENT_SOFTFP", "-DCOMPONENT_bsp_design_modus",
     "-DCOMPONENT_btstack_v1", "-DCY_SUPPORTS_DEVICE_VALIDATION",
-    "-DCYW20819A1KFBG",
+    "-D%s" % dev["device"],
 ]
-
-# SWD hardware debugging (002-20504): ENABLE_DEBUG compiles in the SWD pin
-# setup + attach busy-wait in wiced_platform_init (spar_utils.h). Off by
-# default; set custom_airoc_enable_debug = 1 for debug builds. Note the
-# app then pauses in the busy-wait loop until the debugger sets
-# spar_debug_continue and continues it.
-if env.GetProjectOption("custom_airoc_enable_debug", "0") == "1":
+dev_name = env.GetProjectOption("custom_airoc_dev_name", "")
+if dev_name:
+    defines.append('-DDEV_NAME=\\"%s\\"' % dev_name)
+if enable_debug:
     defines.append("-DENABLE_DEBUG=1")
 
+cflag_file = os.path.join(baselib, "internal", chip_rev, "gcc",
+                          chip_rev + ".cflag")
 cflags = [
     "-mfloat-abi=soft", "-mlong-calls", "-ffreestanding", "-fshort-wchar",
     "-g3", "-funsigned-char", "-ffunction-sections", "-Wall",
-    "-Wno-strict-aliasing", "-mcpu=cortex-m4", "-mthumb", "-mlittle-endian",
-    "-Os", "-std=gnu11", "-Wno-unused-variable", "-Wno-unused-function",
-    "@" + os.path.join(baselib, "internal", "20819A1", "gcc", "20819A1.cflag"),
+    "-Wno-strict-aliasing", "-mcpu=" + dev["cpu"], "-mthumb",
+    "-mlittle-endian", opt, "-std=gnu11",
+    "-Wno-unused-variable", "-Wno-unused-function",
 ]
-
+if os.path.exists(cflag_file):
+    cflags.append("@" + cflag_file)
+pins = env.GetProjectOption("custom_airoc_pins", os.path.join(app, "airoc_pins.h"))
+if pins and not os.path.isabs(pins):
+    pins = _resolve(pins)
+if pins and os.path.exists(pins):
+    cflags += ["-include", pins]
 env.Append(CCFLAGS=cflags + defines + ["-I" + p for p in includes])
 
-sources = [
-    env.File(os.path.join(app, "hello_sensor.c")),
-    env.File(os.path.join(app, "COMPONENT_btstack_v1", "hello_sensor_gatt.c")),
-    env.File(os.path.join(app, "COMPONENT_btstack_v1", "wiced_bt_cfg.c")),
-    env.File(os.path.join(app, "generated", "lib_installer.c")),
-    env.File(os.path.join(app, "cycfg_pins.c")),
-    env.File(os.path.join(baselib, "WICED", "common", "spar_setup.c")),
-    env.File(os.path.join(baselib, "platforms", "wiced_platform.c")),
-    env.File(os.path.join(common, "factory_config_read.c")),
-    env.File(os.path.join(common, "wiced_bt_utils.c")),
-]
+# --- sources -------------------------------------------------------------------
+custom_sources = env.GetProjectOption("custom_airoc_sources", "")
+if custom_sources:
+    sources = [env.File(_resolve(s.strip()))
+               for s in custom_sources.split(",") if s.strip()]
+else:
+    patterns = [os.path.join(app, "*.c"),
+                os.path.join(app, "COMPONENT_*", "*.c"),
+                os.path.join(app, "generated", "*.c")]
+    found = []
+    for pat in patterns:
+        found += sorted(glob.glob(pat))
+    sources = [env.File(p) for p in found]
+if not sources:
+    raise RuntimeError("airoc-btsdk: no application sources under %s "
+                       "(expected src/*.c; or set custom_airoc_sources)" % app)
+# SDK platform sources every BTSDK app links.
+for extra in (os.path.join(baselib, "WICED", "common", "spar_setup.c"),
+              os.path.join(baselib, "platforms", "wiced_platform.c"),
+              os.path.join(common, "factory_config_read.c"),
+              os.path.join(common, "wiced_bt_utils.c")):
+    if os.path.exists(extra):
+        sources.append(env.File(extra))
+    else:
+        print("airoc-btsdk: WARNING SDK source missing: %s" % extra)
 
+# --- libraries -------------------------------------------------------------------
 libs_file = os.path.join(env.subst("$PROJECT_DIR"), "sdk_libs.txt")
 if os.path.exists(libs_file):
     with open(libs_file) as f:
@@ -130,32 +220,44 @@ if os.path.exists(libs_file):
 else:
     libs = sorted(glob.glob(os.path.join(baselib, "libraries", "prebuilt", "*.a")))
     libs += sorted(glob.glob(os.path.join(ble, "**", "*.a"), recursive=True))
+if not libs:
+    raise RuntimeError("airoc-btsdk: no prebuilt SDK libraries found")
 
-ld = _resolve(env.GetProjectOption("custom_airoc_linker_script", "firmware.ld"))
-patch_sym = os.path.join(baselib, "internal", "20819A1", "patches", "patch.sym")
+# --- linker ----------------------------------------------------------------------
+ld_opt = env.GetProjectOption("custom_airoc_linker_script", "")
+if ld_opt:
+    ld = _resolve(ld_opt)
+elif os.path.exists(os.path.join(env.subst("$PROJECT_DIR"), "firmware.ld")):
+    ld = os.path.join(env.subst("$PROJECT_DIR"), "firmware.ld")
+else:
+    ld = _one(os.path.join(baselib, "**", "*.ld"), "linker script")
+patch_sym = os.path.join(baselib, "internal", chip_rev, "patches", "patch.sym")
 mapfile = env.subst("$BUILD_DIR/${PROGNAME}.map")
 
-env.Append(
-    LINKFLAGS=(
-        ["-mcpu=cortex-m4", "-mthumb", "-mlittle-endian", "-Wl,-A,thumb",
-         "-nostartfiles", "-Wl,--gc-sections",
-         "-Wl,--entry=spar_crt_setup", "-Wl,--no-warn-mismatch",
-         "-Wl,--just-symbols=" + patch_sym,
-         "-T" + ld, "-Wl,-Map=" + mapfile]
-    )
-)
-
+linkflags = ["-mcpu=" + dev["cpu"], "-mthumb", "-mlittle-endian",
+             "-Wl,-A,thumb", "-nostartfiles", "-Wl,--gc-sections",
+             "-Wl,--entry=spar_crt_setup", "-Wl,--no-warn-mismatch",
+             "-T" + ld, "-Wl,-Map=" + mapfile]
+if os.path.exists(patch_sym):
+    linkflags.append("-Wl,--just-symbols=" + patch_sym)
+env.Append(LINKFLAGS=linkflags)
 env.Replace(AIROC_LIBS=" ".join(libs))
-env.Replace(LINKCOM="$LINK $LINKFLAGS -o $TARGET $SOURCES -Wl,--start-group $AIROC_LIBS -Wl,--end-group")
+env.Replace(LINKCOM="$LINK $LINKFLAGS -o $TARGET $SOURCES "
+                    "-Wl,--start-group $AIROC_LIBS -Wl,--end-group")
 
-# ---------------------------------------------------------------------------
-# Post-build: CGS -> download HEX/HCD (the SDK's own helper, no make)
-# ---------------------------------------------------------------------------
-app_name = "BLE_HelloSensor"
+# --- post-build: CGS -> download HEX (SDK helper, as an SCons action) -------------
+app_name = env.GetProjectOption("custom_airoc_app_name", "firmware")
 download_hex = os.path.join(env.subst("$BUILD_DIR"), app_name + "_download.hex")
-bdaddr = env.GetProjectOption("custom_airoc_bdaddr", "20819A100000")
-tools_root = _one(sdk + "/wiced_btsdk/dev-kit/btsdk-tools/*")
+bdaddr = env.GetProjectOption("custom_airoc_bdaddr", dev["bdaddr"])
 bash = shutil.which("bash") or "/bin/sh"
+
+
+def _platform_file(pattern, exclude=None):
+    hits = [h for h in sorted(glob.glob(os.path.join(baselib, "platforms", pattern)))
+            if not exclude or os.path.basename(h) != exclude]
+    if not hits:
+        raise RuntimeError("airoc-btsdk: no %s in baselib platforms/" % pattern)
+    return hits[0]
 
 
 def _postbuild(target, source, env):
@@ -173,24 +275,25 @@ def _postbuild(target, source, env):
         "--elfname=" + os.path.basename(elf),
         "--appname=" + app_name,
         "--appver=0x00000000",
-        "--hdf=" + os.path.join(baselib, "internal", "20819A1", "configdef20819A1.hdf"),
+        "--hdf=" + os.path.join(baselib, "internal", chip_rev,
+                                "configdef" + chip_rev + ".hdf"),
         "--entry=spar_crt_setup.entry",
-        "--cgslist=" + os.path.join(baselib, "internal", "20819A1", "patches", "patch.cgs")
-        + " " + os.path.join(baselib, "platforms", "CYW208XXA1.cgs"),
+        "--cgslist=" + os.path.join(baselib, "internal", chip_rev,
+                                    "patches", "patch.cgs")
+        + " " + _platform_file("*.cgs", exclude="static_patch.cgs"),
         "--cgsargs=-O DLConfigBD_ADDRBase:" + bdaddr,
-        "--sscgs=" + os.path.join(baselib, "platforms", "static_patch.cgs"),
-        "--btp=" + os.path.join(baselib, "platforms", "208XX_OCF.btp"),
-        "--chip=20819A1",
-        "--target=CYW920819M2EVB-01",
-        "--id=" + os.path.join(baselib, "platforms", "CYW208XXA1_IDFILE.txt"),
+        "--sscgs=" + _platform_file("static_patch.cgs"),
+        "--btp=" + _platform_file("*_OCF.btp"),
+        "--chip=" + chip_rev,
+        "--target=" + dev["bsp"],
+        "--id=" + _platform_file("*IDFILE*.txt"),
         "--overridebaudfile=/dev/null",
-        "--minidriver=" + os.path.join(baselib, "platforms",
-                                       "minidriver-20819A1-uart-patchram.hex"),
+        "--minidriver=" + os.path.join(baselib, "platforms", dev["minidriver"]),
     ]
     subprocess.check_call(args)
 
 
 env["AIROC_POSTBUILD"] = _postbuild
 env["AIROC_DOWNLOAD_HEX"] = download_hex
-
-env.Replace(AIROC_SOURCES=sources)
+env["AIROC_SOURCES"] = sources
+env["AIROC_DEVICE"] = dev
