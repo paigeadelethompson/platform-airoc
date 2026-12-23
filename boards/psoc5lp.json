@@ -1,0 +1,1 @@
+{"build":{"cpu":"cortex-m3","f_cpu":"67000000L","mcu":"cy8c5868lti-lp039"},"frameworks":["psoc5lp"],"name":"PSoC 5LP PSoC 5LP (CY8C5868LTI-LP039)","upload":{"maximum_ram_size":65536,"maximum_size":262144,"protocol":"fw-loader"},"url":"https://www.infineon.com/part/CY8C5868LTI-LP039","vendor":"Infineon"}

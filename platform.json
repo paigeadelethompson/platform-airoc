@@ -1,7 +1,7 @@
 {
   "name": "platform-airoc",
   "version": "0.2.0",
-  "description": "PlatformIO support for AIROC Bluetooth SoCs (CYW20706/20719/20721/20735/20819/20820/20835/43012): BTSDK builds, HCI-UART upload, SWD attach debug",
+  "description": "PlatformIO support for AIROC Bluetooth SoCs (CYW20706/20719/20721/20735/20819/20820/20835/43012): BTSDK builds, HCI-UART upload, SWD attach debug; PSoC 5LP PSoC5LP board",
   "engines": {
     "platformio": "^6.0.0"
   },
@@ -9,6 +9,10 @@
     "airoc-btsdk": {
       "package": "framework-airoc-btsdk-common",
       "script": "builder/frameworks/airoc-btsdk.py"
+    },
+    "psoc5lp": {
+      "package": "toolchain-gccarmnoneeabi",
+      "script": "builder/frameworks/psoc5lp.py"
     }
   },
   "packages": {
