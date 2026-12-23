@@ -1,4 +1,4 @@
-"""AIROC BTSDK framework for the cyw208xx PlatformIO platform.
+"""AIROC BTSDK framework for the platform-airoc PlatformIO platform.
 
 Builds an AIROC Bluetooth SDK application with arm-none-eabi-gcc under SCons.
 The SDK tree is a resolved ModusToolbox `mtb_shared` directory (see

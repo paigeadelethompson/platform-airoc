@@ -1,5 +1,5 @@
 {
-  "name": "cyw208xx",
+  "name": "platform-airoc",
   "version": "0.1.0",
   "description": "PlatformIO support for AIROC CYW208xx (CYW20819/CYW20820): BTSDK builds over HCI UART",
   "engines": {

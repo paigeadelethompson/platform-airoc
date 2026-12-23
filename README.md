@@ -1,4 +1,4 @@
-# PlatformIO development platform: `cyw208xx`
+# PlatformIO development platform: `platform-airoc`
 
 Upload support for Infineon AIROC **CYW20819 / CYW20820** Bluetooth SoCs over
 the HCI UART. No ModusToolbox, ChipLoad or Wine required.
@@ -27,7 +27,7 @@ upload_port = /dev/cuaU0
 custom_upload_image = firmware/app.hex
 ```
 
-Or copy/symlink the directory into `~/.platformio/platforms/cyw208xx`.
+Or copy/symlink the directory into `~/.platformio/platforms/platform-airoc`.
 
 `custom_upload_image` may be relative to the project directory or absolute.
 `custom_upload_args` is appended to the flasher command line (for example
