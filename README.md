@@ -31,7 +31,11 @@ BSP, btstack, libraries, tools) is downloaded by PlatformIO as platform
 packages pinned in `platform.json` — nothing to fetch by hand.
 
 Pin definitions: the BSP package provides the EVB pin map
-(`wiced_platform.h`).  For custom hardware, put overrides in
+(`wiced_platform.h`).  ModusToolbox generates the platform pin arrays
+from `design.modus`; here `builder/pins/platform_pins.c` provides them
+from the BSP pin macros.  Override with
+`custom_airoc_platform_pins = <path>` or `= none` (provide your own
+definitions in `src/`).  For custom hardware, put overrides in
 `src/airoc_pins.h` (force-included by the builder; rename via
 `custom_airoc_pins`).  SWD pins come from the device table, not this
 file.

@@ -20,6 +20,11 @@ DEVICES = {
         "ss": 0x500000, "vs": 0x500400, "ds": 0x501400, "ds2": 0x520A00,
         "flash_base": 0x500000, "flash_size": 0x40000,
         "sram_base": 0x200000, "sram_size": 0x28000,
+        "ld_defs": ("FLASH0_BEGIN_ADDR=0x00500000 FLASH0_LENGTH=0x00040000 "
+                    "SRAM_BEGIN_ADDR=0x00200000 SRAM_LENGTH=0x00028000 "
+                    "PRAM_BEGIN_ADDR=0x00270400 PRAM_LENGTH=0x00003C00 "
+                    "AON_AREA_END=0x00204574 ISTATIC_BEGIN=0x500C00 "
+                    "ISTATIC_LEN=0x400 NUM_PATCH_ENTRIES=256"),
         "bdaddr": "20819A100000", "swdck":"WICED_P02","swdio":"WICED_P03",
     },
     "cyw20820": {
@@ -37,6 +42,12 @@ DEVICES = {
         "ss": 0x500000, "vs": 0x500400, "ds": 0x501400, "ds2": 0x520A00,
         "flash_base": 0x500000, "flash_size": 0x40000,
         "sram_base": 0x200000, "sram_size": 0x28000,
+        "ld_defs": ("FLASH0_BEGIN_ADDR=0x00500000 FLASH0_LENGTH=0x00040000 "
+                    "SRAM_BEGIN_ADDR=0x00200000 SRAM_LENGTH=0x00028000 "
+                    "PRAM_BEGIN_ADDR=0x00270400 PRAM_LENGTH=0x00003C00 "
+                    "AON_AREA_END=0x00204574 ISTATIC_BEGIN=0x500C00 "
+                    "ISTATIC_LEN=0x400 NUM_PATCH_ENTRIES=256"),
+        "extra_defines": ["CYW20819A1"],
         "bdaddr": "20820A100000", "swdck":"WICED_P02","swdio":"WICED_P03",
     },
     # Tier 1 (same HCI/minidriver/on-chip-flash flow), not hardware-tested.

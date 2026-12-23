@@ -16,3 +16,4 @@ __pycache__/
 
 # Vendor installer (312MB, not source)
 *.zip
+*.o

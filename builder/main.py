@@ -10,10 +10,12 @@ import os
 import sys
 
 from platformio.builder.tools.pioupload import AutodetectUploadPort
-from SCons.Script import AlwaysBuild, Default, DefaultEnvironment
+from SCons.Script import (AlwaysBuild, COMMAND_LINE_TARGETS, Default,
+                          DefaultEnvironment)
 
 env = DefaultEnvironment()
-AutodetectUploadPort(env)
+if "upload" in COMMAND_LINE_TARGETS:
+    AutodetectUploadPort(env)
 env.Replace(PROGNAME="firmware")
 
 platform_dir = env.PioPlatform().get_dir()
