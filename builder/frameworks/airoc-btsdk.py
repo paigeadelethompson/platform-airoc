@@ -44,7 +44,18 @@ def _one(pattern, what):
     return hits[0]
 
 
+def _dev_path(rel):
+    """Device-table path: "baselib:...", "bsp:...", else baselib-relative."""
+    if rel.startswith("bsp:"):
+        return os.path.join(bsp, rel[4:])
+    if rel.startswith("baselib:"):
+        rel = rel[8:]
+    return os.path.join(baselib, rel)
+
+
 def _platform_btp():
+    if dev.get("btp"):
+        return _dev_path(dev["btp"])
     hits = [h for h in sorted(glob.glob(
         os.path.join(baselib, "platforms", "*_OCF.btp")))
         if "MESH" not in os.path.basename(h)]
@@ -182,7 +193,8 @@ defines = [
     "-DCHIP=%s" % dev["chip"], "-DAPP_CHIP=%s" % dev["chip"],
     "-DOTA_CHIP=%s" % dev["chip"],
     "-DCHIP_REV_A_%s=1" % chip_rev, "-DCOMPILER_ARM",
-    "-DSPAR_APP_SETUP=application_setup", "-D__TARGET_CPU_CORTEX_M4",
+    "-DSPAR_APP_SETUP=" + dev.get("app_setup", "application_setup"),
+    "-D__TARGET_CPU_" + dev.get("cpu_define", "CORTEX_M4"),
     "-D__ARMCC_VERSION=400677",
     "-DPLATFORM=%s" % bsp_macro, "-D%s" % bsp_macro,
     "-DCY_PATCH_ENTRIES_BASE=31",
@@ -202,8 +214,8 @@ if dev_name:
 if enable_debug:
     defines.append("-DENABLE_DEBUG=1")
 
-cflag_file = os.path.join(baselib, "internal", chip_rev, "gcc",
-                          chip_rev + ".cflag")
+cflag_file = _dev_path(dev.get(
+    "cflag", "internal/%s/gcc/%s.cflag" % (chip_rev, chip_rev)))
 cflags = [
     "-mfloat-abi=soft", "-mlong-calls", "-ffreestanding", "-fshort-wchar",
     "-g3", "-funsigned-char", "-ffunction-sections", "-Wall",
@@ -305,13 +317,14 @@ elif dev.get("ld_defs"):
         "--shell=/bin",
         "--scripts=" + os.path.join(baselib, "make", "scripts"),
         "--defs=BTP=%s %s" % (btp, dev["ld_defs"]),
-        "--patch=" + os.path.join(baselib, "internal", chip_rev,
-                                  "patches", "patch.sym"),
+        "--patch=" + _dev_path(dev.get(
+            "patch_sym", "internal/%s/patches/patch.sym" % chip_rev)),
         "--ld=" + ld,
     ])
 else:
     ld = _one(os.path.join(baselib, "**", "*.ld"), "linker script")
-patch_sym = os.path.join(baselib, "internal", chip_rev, "patches", "patch.sym")
+patch_sym = _dev_path(dev.get("patch_sym",
+    "internal/%s/patches/patch.sym" % chip_rev))
 mapfile = env.subst("$BUILD_DIR/${PROGNAME}.map")
 
 linkflags = ["-mcpu=" + dev["cpu"], "-mthumb", "-mlittle-endian",
@@ -356,6 +369,13 @@ def _postbuild(target, source, env):
     _ld_dest = os.path.join(builddir, app_name + ".ld")
     if os.path.abspath(ld) != os.path.abspath(_ld_dest):
         shutil.copyfile(ld, _ld_dest)
+    if dev.get("cgs"):
+        cgslist = " ".join(_dev_path(c) for c in dev["cgs"])
+    else:
+        cgslist = (os.path.join(baselib, "internal", chip_rev,
+                                "patches", "patch.cgs")
+                   + " " + _platform_file("*.cgs",
+                                          exclude="static_patch.cgs"))
     args = [
         bash, "--norc", "--noprofile",
         os.path.join(baselib, "make", "scripts", "bt_post_build.bash"),
@@ -367,20 +387,31 @@ def _postbuild(target, source, env):
         "--elfname=" + os.path.basename(elf),
         "--appname=" + app_name,
         "--appver=0x00000000",
-        "--hdf=" + os.path.join(baselib, "internal", chip_rev,
-                                "configdef" + chip_rev + ".hdf"),
+        "--hdf=" + _dev_path(dev.get(
+            "hdf", "internal/%s/configdef%s.hdf" % (chip_rev, chip_rev))),
         "--entry=spar_crt_setup.entry",
-        "--cgslist=" + os.path.join(baselib, "internal", chip_rev,
-                                    "patches", "patch.cgs")
-        + " " + _platform_file("*.cgs", exclude="static_patch.cgs"),
+        "--cgslist=" + cgslist,
         "--cgsargs=-O DLConfigBD_ADDRBase:" + bdaddr,
-        "--sscgs=" + _platform_file("static_patch.cgs"),
+    ]
+    # --sscgs only where the baselib actually ships a static-section CGS
+    # (on-chip-flash parts); SFLASH/RAM recipes do not pass it.
+    if dev.get("sscgs"):
+        args.append("--sscgs=" + _dev_path(dev["sscgs"]))
+    elif glob.glob(os.path.join(baselib, "platforms", "static_patch.cgs")):
+        args.append("--sscgs=" + _platform_file("static_patch.cgs"))
+    args += [
         "--btp=" + _platform_btp(),
         "--chip=" + chip_rev,
         "--target=" + dev["bsp"],
-        "--id=" + _platform_file("*IDFILE*.txt"),
-        "--overridebaudfile=/dev/null",
-        "--minidriver=" + os.path.join(baselib, "platforms", dev["minidriver"]),
+        "--id=" + (_dev_path(dev["idfile"]) if dev.get("idfile")
+                   else _platform_file("*IDFILE*.txt")),
+        "--overridebaudfile=" + (
+            os.path.join(baselib, "platforms", "BAUDRATEFILE.txt")
+            if os.path.exists(os.path.join(baselib, "platforms",
+                                           "BAUDRATEFILE.txt"))
+            else "/dev/null"),
+        "--minidriver=" + _dev_path(dev.get(
+            "minidriver_rel", "platforms/" + dev["minidriver"])),
     ]
     subprocess.check_call(args)
     if not os.path.exists(download_hex):

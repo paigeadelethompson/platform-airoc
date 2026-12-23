@@ -4,16 +4,45 @@ AIROC Bluetooth SoCs with PlatformIO only — no ModusToolbox, ChipLoad or
 Wine.  `pio run` builds, `pio run -t upload` flashes over the HCI UART,
 `pio debug` attaches over SWD.
 
-Supported boards:
+Supported boards (BTSDK embedded-Bluetooth firmware, HCI-UART download):
 
-- `cyw20819` — CYW920819M2EVB-01 (256K on-chip flash)
-- `cyw20820` — CYW920820M2EVB-01 (same die + PA, own baselib/BSP)
-- `cyw20719` — CYW920719B2Q40EVB-01 (experimental, not hardware-tested)
-- `cyw20721` — CYW920721M2EVK-02 (experimental, not hardware-tested)
+| Board | Chip | Download | Status |
+|---|---|---|---|
+| `cyw20819` | CYW20819A1 | on-chip flash | build-verified 2026-12-23 |
+| `cyw20820` | CYW20820A1 | on-chip flash | build-verified |
+| `cyw20719` | CYW20719B2 | on-chip flash | build-verified, not hardware-tested |
+| `cyw20721` | CYW20721B2 | on-chip flash | build-verified, not hardware-tested |
+| `cyw20835` | CYW20835B1 | external SFLASH | build-verified, not hardware-tested |
+| `cyw20706` | CYW20706A2 | external SFLASH | wired up, not build-verified: baselib is BTSDK 4.9-era with the old `application_setup` entry; current BTSDK apps do not link unmodified |
+| `cyw20735` | CYW20735B1 | external SFLASH | wired up, not build-verified: baselib frozen at BTSDK 3.3.0, current btsdk-common/app code does not compile against it |
+| `cyw43012` | CYW43012C0 | RAM (no flash on kit) | wired up, not build-verified: embedded-BT only, Wi-Fi is host-driver (WHD) territory; current apps use BSP macros this BSP does not provide |
 
-Not supported: CYW20835/20706/20736 (external serial flash / RAM load,
-different layout), CYW555xx/CYW430xx (different stack/download model),
-CYW55513/CYW55913 (CAT5 PDL parts, not BTSDK), CYW20829 (SWD download).
+Build-verified = `examples/hello-sensor` (Infineon hello-sensor app)
+builds and produces a download HEX in this repo's test VM.  No board
+except 20819/20820 has been flash/debug tested on hardware.
+
+### Rest of the AIROC portfolio
+
+Not BTSDK firmware targets, so no board here — documented so nobody
+has to re-derive it:
+
+- **CYW20829** — CAT1 PDL/HAL MCU (`mtb-pdl-cat1`, SWD/OpenOCD
+  program), not BTSDK.  Needs a separate `airoc-cat1` framework.
+- **CYW55513 / CYW55913** — CAT5 PDL/HAL connected MCUs
+  (`mtb-pdl-cat5`, ThreadX, ChipLoad UART program).  Separate
+  `airoc-cat5` framework, not BTSDK.
+- **CYW55572** — BTSDK embedded-BT (baselib `55572A1`, btstack_v3,
+  Cortex-M33) + WHD host Wi-Fi.  Packages are declared in
+  `platform.json`; no board yet because btstack_v3 apps and the
+  RAM/flash BTP split are untested here.  CYW55573: no public
+  baselib/BSP repo, host-driver only in practice.
+- **CYW20736 / CYW20739** — no public baselib/BSP repos
+  (`Infineon/20736`, `20739A0` do not resolve); not obtainable.
+- **CYW4343/43438/43455/4373, CYW89530** — host-driver only: the
+  host MCU downloads closed Wi-Fi firmware over SDIO/PCIe/OCI and a
+  `.hcd` BT patch over HCI.  There is no user firmware to build for
+  the radio chip.  CYW989530 is an eval-kit-style name, not a chip;
+  no public BSP.
 
 ## Project
 

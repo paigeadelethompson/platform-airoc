@@ -8,6 +8,8 @@
  */
 #include "wiced_platform.h"
 
+#ifdef WICED_GPIO_PIN_LED_1
+
 static wiced_bt_gpio_numbers_t led1_pin = WICED_GPIO_PIN_LED_1;
 #ifdef WICED_GPIO_PIN_LED_2
 static wiced_bt_gpio_numbers_t led2_pin = WICED_GPIO_PIN_LED_2;
@@ -39,3 +41,11 @@ wiced_platform_gpio_config_t platform_gpio[] = {
     {&button1_pin, GPIO_INPUT_ENABLE | GPIO_PULL_UP, GPIO_PIN_OUTPUT_HIGH},
 };
 size_t gpio_count = 0;
+
+#endif /* WICED_GPIO_PIN_LED_1 */
+
+/* ModusToolbox Device Configurator generates init_cycfg_all() in
+ * cycfg_pins.c; some baselibs (20835/20735) call it from
+ * wiced_platform_init().  Weak stub: override by providing your own
+ * (custom_airoc_platform_pins or src/) if you need real pin init. */
+__attribute__((weak)) void init_cycfg_all(void) {}

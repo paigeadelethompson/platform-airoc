@@ -1,0 +1,20 @@
+{
+  "build": {
+    "cpu": "cortex-m4",
+    "f_cpu": "96000000L",
+    "mcu": "cyw20835"
+  },
+  "upload": {
+    "maximum_ram_size": 327680,
+    "maximum_size": 1048576,
+    "protocol": "cyw_hci",
+    "require_upload_port": true,
+    "speed": 3000000
+  },
+  "name": "AIROC CYW20835 (external SFLASH, experimental)",
+  "url": "https://www.infineon.com/part/CYW20835",
+  "vendor": "Infineon",
+  "frameworks": [
+    "airoc-btsdk"
+  ]
+}

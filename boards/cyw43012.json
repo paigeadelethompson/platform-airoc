@@ -1,0 +1,20 @@
+{
+  "build": {
+    "cpu": "cortex-m4",
+    "f_cpu": "96000000L",
+    "mcu": "cyw43012"
+  },
+  "upload": {
+    "maximum_ram_size": 331776,
+    "maximum_size": 331776,
+    "protocol": "cyw_hci",
+    "require_upload_port": true,
+    "speed": 3000000
+  },
+  "name": "AIROC CYW43012 (RAM download, embedded BT only, experimental)",
+  "url": "https://www.infineon.com/part/CYW43012",
+  "vendor": "Infineon",
+  "frameworks": [
+    "airoc-btsdk"
+  ]
+}
