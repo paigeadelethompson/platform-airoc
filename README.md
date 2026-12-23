@@ -19,7 +19,7 @@ Supported boards (BTSDK embedded-Bluetooth firmware, HCI-UART download):
 | `cyw20739` | CYW20739B2 | on-chip flash | wired up, not build-verified: baselib frozen at BTSDK 3.1.0 |
 | `cyw43012` | CYW43012C0 | RAM (no flash on kit) | wired up, not build-verified: embedded-BT only, Wi-Fi is host-driver (WHD) territory; current apps use BSP macros this BSP does not provide |
 
-Build-verified = `examples/hello-sensor` (Infineon hello-sensor app)
+Build-verified = [airoc-hello-sensor](https://github.com/paigeadelethompson/airoc-hello-sensor) (Infineon hello-sensor app)
 builds and produces a download HEX in this repo's test VM.  No board
 except 20819/20820 has been flash/debug tested on hardware.
 
@@ -56,9 +56,9 @@ upload_port = /dev/cuaU0
 ```
 
 Application sources go in `src/` (`*.c`, `COMPONENT_btstack_v1/*.c`,
-`generated/*.c`); see `examples/hello-sensor/`.  For a Bluetooth
+`generated/*.c`); see [airoc-hello-sensor](https://github.com/paigeadelethompson/airoc-hello-sensor).  For a Bluetooth
 Classic (+LE) controller/adapter sample see
-`examples/bt-classic-usb-adapter/` (controller-only HCI; note
+[airoc-bt-classic-usb-adapter](https://github.com/paigeadelethompson/airoc-bt-classic-usb-adapter) (controller-only HCI; note
 20819/20820/20829 have no native USB device peripheral, so no
 USB HCI class device is possible on them -- README there has
 the details and the CYW20704/FreeBSD ng_ubt story).  The BTSDK (baselib,

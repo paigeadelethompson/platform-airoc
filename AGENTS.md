@@ -21,9 +21,12 @@ mtb_shared projects, not the workflow.
 - `boards/*.json` — upload + attach-only debug config.  No tbreak, no
   load/reset in debug: SWD is muxed by the running ENABLE_DEBUG app.
 - `tools/openocd/*.cfg` — attach-only, no reset_config/SRST ever.
-- `examples/hello-sensor/` — sample project (envs per board, pin file
-  `src/airoc_pins.h` force-included via `custom_airoc_pins`).
-- `examples/bt-classic-usb-adapter/` — controller-only HCI sample
+- Samples live in their own repos, not here:
+  https://github.com/paigeadelethompson/airoc-hello-sensor (envs per
+  board, pin file `src/airoc_pins.h` force-included via
+  `custom_airoc_pins`) and
+  https://github.com/paigeadelethompson/airoc-bt-classic-usb-adapter
+  — controller-only HCI sample
   (20819/20820, empty app).  No AIROC BTSDK chip here has native
   USB; CYW20704 is the USB-HCI part (ROM controller, no public
   baselib).  FreeBSD ng_h4 removed in 14.0; ng_ubt needs USB HCI.
@@ -42,7 +45,7 @@ mtb_shared projects, not the workflow.
 ## Verification
 - No hardware in CI/VM: flash/debug paths are code-reviewed against
   002-32056/002-16618/002-20504, not hardware-verified.  Say so.
-- Sample build: `pio run -d examples/hello-sensor -e cyw20819` after
+- Sample build: clone airoc-hello-sensor, `pio run -e cyw20819` after
   dropping app sources into `src/`.  Verified 2026-12-23:
   cyw20819/20820/20719/20721/20835 hello-sensor build + download HEX,
   cyw20819 at pinned SDK release-v4.6.2.  cyw20706/20735/43012 are
