@@ -132,6 +132,26 @@
       "type": "framework",
       "version": "https://github.com/Infineon/TARGET_CYW955572BTEVK-01.git#release-v3.3.0",
       "optional": true
+    },
+    "framework-airoc-20736a1": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20736A1.git#release-v4.6.1",
+      "optional": true
+    },
+    "framework-airoc-bsp-20736": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920736M2EVB-01.git#release-v4.6.1",
+      "optional": true
+    },
+    "framework-airoc-20739b2": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/20739B2.git#release-v3.1.0",
+      "optional": true
+    },
+    "framework-airoc-bsp-20739": {
+      "type": "framework",
+      "version": "https://github.com/Infineon/TARGET_CYW920739M2EVB-01.git#release-v3.1.0",
+      "optional": true
     }
   }
 }

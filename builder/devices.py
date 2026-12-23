@@ -194,3 +194,44 @@ DEVICES.update({
         "bdaddr": "43012C000000", "download": "ram",
     },
 })
+DEVICES.update({
+    "cyw20736": {
+        "chip": "20736", "chip_rev": "20736A1",
+        "device": "CYW20736A1KML2G", "bsp": "CYW920736M2EVB-01",
+        "baselib_pkg": "framework-airoc-20736a1",
+        "bsp_pkg": "framework-airoc-bsp-20736",
+        "minidriver": "minidriver-20732-uart.hex",
+        "minidriver_rel": "platforms/minidriver-20732-uart.hex",
+        "btp": "platforms/20736_SFLASH.btp",
+        "cgs": ["internal/20736A1/patches/patch.cgs",
+                "platforms/CYW20736A1.cgs"],
+        "cpu": "cortex-m4",
+        "ss": 0, "vs": 8192, "ds": 16384, "ds2": 0,
+        "flash_base": 0xFF000000, "flash_size": 0x80000,
+        "sram_base": 0x200000, "sram_size": 0xF000,
+        "ld_defs": ("FLASH0_BEGIN_ADDR=0xFF000000 FLASH0_LENGTH=0x00080000 "
+                    "SRAM_BEGIN_ADDR=0x00200000 SRAM_LENGTH=0x0000F000 "
+                    "NUM_PATCH_ENTRIES=64"),
+        "bdaddr": "20736A100000", "download": "sflash",
+    },
+    "cyw20739": {
+        # BTSDK frozen at 3.1.0 for this chip (succeeded by CYW30739).
+        "chip": "20739", "chip_rev": "20739B2", "device": "CYW20739B2",
+        "bsp": "CYW920739M2EVB-01",
+        "baselib_pkg": "framework-airoc-20739b2",
+        "bsp_pkg": "framework-airoc-bsp-20739",
+        "minidriver": "minidriver.hex",
+        "minidriver_rel": "platforms/minidriver.hex",
+        "btp": "platforms/flash.btp",
+        "cgs": ["internal/20739B2/patches/patch.cgs",
+                "platforms/platform.cgs"],
+        "cpu": "cortex-m4",
+        "ss": 0x500000, "vs": 0x501000, "ds": 0x507000, "ds2": 0x582000,
+        "flash_base": 0x500000, "flash_size": 0x100000,
+        "sram_base": 0x200000, "sram_size": 0x70000,
+        "ld_defs": ("FLASH0_BEGIN_ADDR=0x00500000 FLASH0_LENGTH=0x00100000 "
+                    "SRAM_BEGIN_ADDR=0x00200000 SRAM_LENGTH=0x00070000 "
+                    "NUM_PATCH_ENTRIES=256"),
+        "bdaddr": "20739B200000", "download": "ocf",
+    },
+})

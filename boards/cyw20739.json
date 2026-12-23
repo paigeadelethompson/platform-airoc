@@ -1,0 +1,20 @@
+{
+  "build": {
+    "cpu": "cortex-m4",
+    "f_cpu": "96000000L",
+    "mcu": "cyw20739"
+  },
+  "upload": {
+    "maximum_ram_size": 458752,
+    "maximum_size": 1048576,
+    "protocol": "cyw_hci",
+    "require_upload_port": true,
+    "speed": 3000000
+  },
+  "name": "AIROC CYW20739 (on-chip flash, BTSDK 3.1 frozen, experimental)",
+  "url": "https://www.infineon.com/part/CYW20739",
+  "vendor": "Infineon",
+  "frameworks": [
+    "airoc-btsdk"
+  ]
+}
