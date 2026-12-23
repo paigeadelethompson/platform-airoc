@@ -11,6 +11,23 @@
     "require_upload_port": true,
     "speed": 3000000
   },
+  "debug": {
+    "tools": {
+      "cmsis-dap": {
+        "default": true,
+        "onboard": true,
+        "server": {
+          "executable": "openocd",
+          "arguments": [
+            "-f", "$PLATFORM_OPENOCD_DIR/cyw20819.cfg"
+          ],
+          "ready_pattern": "Listening on port 3333"
+        },
+        "init_break": "tbreak wiced_platform_init",
+        "load_cmds": ["monitor halt"]
+      }
+    }
+  },
   "name": "AIROC CYW20819",
   "url": "https://www.infineon.com/part/CYW20819",
   "vendor": "Infineon",

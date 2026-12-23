@@ -8,5 +8,11 @@
   "frameworks": {
     "airoc-btsdk": {}
   },
-  "packages": {}
+  "packages": {
+    "toolchain-gccarmnoneeabi": {
+      "type": "toolchain",
+      "owner": "platformio",
+      "version": ">=1.60301.0"
+    }
+  }
 }

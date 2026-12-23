@@ -93,6 +93,14 @@ defines = [
     "-DCYW20819A1KFBG",
 ]
 
+# SWD hardware debugging (002-20504): ENABLE_DEBUG compiles in the SWD pin
+# setup + attach busy-wait in wiced_platform_init (spar_utils.h). Off by
+# default; set custom_airoc_enable_debug = 1 for debug builds. Note the
+# app then pauses in the busy-wait loop until the debugger sets
+# spar_debug_continue and continues it.
+if env.GetProjectOption("custom_airoc_enable_debug", "0") == "1":
+    defines.append("-DENABLE_DEBUG=1")
+
 cflags = [
     "-mfloat-abi=soft", "-mlong-calls", "-ffreestanding", "-fshort-wchar",
     "-g3", "-funsigned-char", "-ffunction-sections", "-Wall",
